@@ -1,5 +1,5 @@
 import React,{useState} from 'react'
-import { collection, addDoc,Timestamp } from "firebase/firestore"
+import { collection,getDocs,getDoc, updateDoc,addDoc,doc,Timestamp } from "firebase/firestore"
 import { DB } from '../firebaseConfig'
 import { CiLogout } from "react-icons/ci"
 import { IoMdAdd } from "react-icons/io"
@@ -90,6 +90,43 @@ const Navbar = ({userName}) => {
         } finally {
             setAddingNewShopLoading(false);
         }
+    }
+
+    //Update all posts end_date
+    const extendAllOffersFrontend = async() => {
+        const newEndDate = Timestamp.fromDate(
+            new Date("2025-12-31T23:59:59+01:00")
+        );
+
+        const postsSnap = await getDocs(collection(DB, "posts"));
+
+        for (const post of postsSnap.docs) {
+            const postData = post.data();
+
+            // Update post
+            await updateDoc(doc(DB, "posts", post.id), {
+                end_date: newEndDate,
+            });
+
+            // Update shop embedded post
+            if (!postData.shop_id) continue;
+
+            const shopRef = doc(DB, "shops", postData.shop_id);
+            const shopSnap = await getDoc(shopRef);
+
+            if (!shopSnap.exists()) continue;
+
+            const shopData = shopSnap.data();
+            if (!shopData.posts || shopData.posts.length === 0) continue;
+
+            shopData.posts[0].end_date = newEndDate;
+
+            await updateDoc(shopRef, {
+            posts: shopData.posts,
+            });
+        }
+
+        alert("All offers updated");
     }
 
     return (
